@@ -55,6 +55,8 @@ Kindle browser → Express routes → services/weread.js (axios) → WeRead API
 ```
 Valid theme values: `light`, `sepia`, `dark`. Font size range: 12–36. Line height: 1.2–3.0.
 
+**Playwright fallback for EPUB DRM:** When the `readChapter` API returns -2012 (login expired or DRM-protected content), `services/playwright-reader.js` launches headless Chrome to capture canvas `fillText` draws. WeRead renders EPUB text via canvas with a DRM scheme that draws real text first, then decoy text in a second pass. `stripDrmFake()` detects the Y-coordinate reset between passes and discards the decoy chars. Requires Chrome/Chromium installed on the system — auto-detected via `findChrome()`, or override with `CHROME_PATH` env var.
+
 **CommonJS only** — no ES modules (`require`/`module.exports` throughout).
 
 **UI language:** All user-facing strings are Simplified Chinese.

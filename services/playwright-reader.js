@@ -5,18 +5,46 @@
  * canvas.fillText calls, then isolate the target chapter by its Y range.
  */
 const { chromium } = require('playwright-core');
+const fs = require('fs');
 
-const CHROME_PATH = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const WEREAD_READER_BASE = 'https://weread.qq.com/web/reader/';
 // Font-measurement test string emitted by WeRead to calibrate glyph widths
 const PROBE_STRING = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/**
+ * Find Chrome/Chromium executable across platforms.
+ * Checks CHROME_PATH env var first, then common install locations.
+ */
+function findChrome() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
+    return process.env.CHROME_PATH;
+  }
+  const candidates =
+    process.platform === 'win32' ? [
+      'C:/Program Files/Google/Chrome/Application/chrome.exe',
+      'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+      `${process.env.LOCALAPPDATA}/Google/Chrome/Application/chrome.exe`,
+    ] : process.platform === 'darwin' ? [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    ] : [
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/snap/bin/chromium',
+    ];
+  const found = candidates.find(p => fs.existsSync(p));
+  if (!found) throw new Error(`Chrome not found. Install Chrome or set CHROME_PATH env var.\nSearched: ${candidates.join(', ')}`);
+  return found;
+}
 
 let _browser = null;
 
 async function getBrowser() {
   if (_browser && _browser.isConnected()) return _browser;
   _browser = await chromium.launch({
-    executablePath: CHROME_PATH,
+    executablePath: findChrome(),
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox'],
   });
