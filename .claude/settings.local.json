@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(npm init:*)",
+      "Bash(npm install:*)",
+      "Bash(node -e \":*)",
+      "mcp__plugin_playwright_playwright__browser_navigate",
+      "Bash(taskkill /F /IM node.exe)",
+      "Bash(curl -s http://localhost:3000/)",
+      "Bash(node debug_shelf.js)",
+      "Bash(node -e \"const w = require\\(''./services/weread''\\); console.log\\(w.getShelf.toString\\(\\).includes\\(''slice length''\\)\\);\")",
+      "Bash(netstat -ano)",
+      "Bash(tasklist)",
+      "Bash(cmd /c \"taskkill /F /PID 70688\")",
+      "Bash(kill -9 70688)",
+      "Bash(powershell -Command 'Stop-Process -Id 70688 -Force')",
+      "mcp__plugin_playwright_playwright__browser_run_code",
+      "mcp__plugin_playwright_playwright__browser_take_screenshot",
+      "mcp__plugin_playwright_playwright__browser_evaluate",
+      "Bash(grep -E \"\\\\.\\(md|json|js|ts|yml|yaml|env\\)$\")",
+      "WebSearch",
+      "Bash(curl:*)",
+      "Bash(python -c \":*)",
+      "Bash(python -c \"import sys,json; [print\\(f[''''name''''], f[''''type'''']\\) for f in json.load\\(sys.stdin\\)]\" 2)",
+      "Bash(1 curl:*)",
+      "Bash(python -c \"import sys,json; [print\\(b[''''name'''']\\) for b in json.load\\(sys.stdin\\)]\" 2)",
+      "Bash(python -c \"import sys,json; data=json.load\\(sys.stdin\\); [print\\(f[''''name''''], f.get\\(''''type''''\\)\\) for f in \\(data if isinstance\\(data,list\\) else []\\)]\")",
+      "Bash(grep -o '.\\\\{0,200\\\\}chapterUid.\\\\{0,200\\\\}' /tmp/weread_app.js)",
+      "Bash(grep -oP '.{0,100}\"\"\"\"g\"\"\"\".{0,100}' /tmp/weread_app.js)",
+      "Bash(grep -oP '.{0,150}bookId.{0,150}' /tmp/weread_app.js)",
+      "Bash(grep -oP '.{0,200}toString\\\\\\(16\\\\\\).{0,200}' /tmp/weread_app.js)",
+      "Bash(grep -oP '.{0,100}\\\\/web\\\\/book\\\\/chapter\\\\/e_0.{0,100}' /tmp/weread_app.js)",
+      "Bash(grep -oP '.{0,100}e_0.{0,100}' /tmp/weread_app.js)",
+      "Bash(grep -oP '.{0,300}bookId.{0,300}' /tmp/weread_app.js)",
+      "Bash(rtk ls:*)",
+      "Bash(node -e \"require\\(''./routes/reader''\\)\")",
+      "mcp__plugin_playwright_playwright__browser_network_requests",
+      "mcp__plugin_playwright_playwright__browser_click",
+      "Skill(update-config)"
+    ]
+  }
+}

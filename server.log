@@ -1,0 +1,7 @@
+WeRead Kindle Proxy running at http://localhost:3000
+Kindle 浏览器请访问: http://<本机IP>:3000
+[weread] GET https://weread.qq.com/web/book/info { bookId: '3300091736' }
+[weread] POST https://weread.qq.com/web/book/chapterInfos { bookIds: [ '3300091736' ] }
+[weread] GET https://weread.qq.com/web/book/info { bookId: '3300091736' }
+[weread] POST https://weread.qq.com/web/book/chapterInfos { bookIds: [ '3300091736' ] }
+[weread] GET https://i.weread.qq.com/book/read { bookId: '3300091736', chapterUid: 6, readingTimesRange: '0,0' }

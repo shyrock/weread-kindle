@@ -1,0 +1,9 @@
+[   14133ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_CLOSED @ https://localhost.weixin.qq.com:14013/api/check-login:0
+[   14136ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_CLOSED @ https://localhost.weixin.qq.com:14014/api/check-login:0
+[   14137ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_CLOSED @ https://localhost.weixin.qq.com:14015/api/check-login:0
+[   14138ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_CLOSED @ https://localhost.weixin.qq.com:13014/api/check-login:0
+[   14139ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_CLOSED @ https://localhost.weixin.qq.com:13013/api/check-login:0
+[   14141ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_CLOSED @ https://localhost.weixin.qq.com:13015/api/check-login:0
+[  311124ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://weread.qq.com/api/shelf/sync?synckey=0&teenmode=0&album=1&onlyBooks=0:0
+[  516629ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://weread.qq.com/web/shelf/_payload.json:0
+[ 1924739ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://weread.qq.com/web/reader/41100356:0
