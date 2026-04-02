@@ -88,9 +88,9 @@ async function readChapter(encodeId, chapterUid, chapterTitle, cookies, nextChap
 
   const url = `${WEREAD_READER_BASE}${encodeId}`;
   try {
-    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 20000 });
   } catch (_) { /* continue on timeout */ }
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(1500);
 
   // Navigate to the specific chapter via the TOC panel.
   // WeRead SPA ignores ?chapterUid= in the URL — it restores the last-read position.
@@ -112,8 +112,7 @@ async function readChapter(encodeId, chapterUid, chapterTitle, cookies, nextChap
       // Clear the buffer BEFORE clicking so we only capture the new chapter's render
       await page.evaluate(() => { window.__wrText = []; });
       await chapterLocator.click({ timeout: 5000 });
-      // Wait for canvas to render the new chapter
-      await page.waitForTimeout(4000);
+      await page.waitForTimeout(2000);
       navigated = true;
     }
   } catch (_) { /* fall back to extractChapter heuristic */ }
@@ -137,10 +136,10 @@ async function readChapter(encodeId, chapterUid, chapterTitle, cookies, nextChap
     // Clear buffer, flip page, wait for render
     await page.evaluate(() => { window.__wrText = []; });
     await page.keyboard.press('ArrowRight');
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(800);
     const pageChars = await page.evaluate(() => window.__wrText);
-    // No new characters drawn → end of chapter or book
     if (!pageChars || pageChars.length === 0) break;
+    console.log(`[playwright] page ${pg + 1}: ${pageChars.length} chars`);
     // Check if this page contains any upcoming chapter's title → stop
     if (titlesToCheck.length > 0) {
       const real = stripDrmFake(pageChars);
@@ -153,11 +152,17 @@ async function readChapter(encodeId, chapterUid, chapterTitle, cookies, nextChap
   }
   await context.close();
 
+  console.log(`[playwright] captured ${allPageChars.length} pages total`);
+
   // Process each page: strip DRM fake text, keep only real text
   const allReal = [];
-  for (const pageChars of allPageChars) {
+  for (let pi = 0; pi < allPageChars.length; pi++) {
+    const pageChars = allPageChars[pi];
     if (!pageChars || pageChars.length === 0) continue;
     const real = stripDrmFake(pageChars);
+    const firstText = real.slice(0, 5).map(c => c.text).join('');
+    const lastText = real.slice(-5).map(c => c.text).join('');
+    console.log(`[playwright] page ${pi}: ${pageChars.length} raw → ${real.length} real | "${firstText}…${lastText}"`);
     if (real.length > 0) allReal.push(real);
   }
   if (allReal.length === 0) return '';
@@ -283,4 +288,4 @@ async function closeBrowser() {
   if (_browser) { await _browser.close(); _browser = null; }
 }
 
-module.exports = { readChapter, closeBrowser };
+module.exports = { readChapter, closeBrowser, findChrome };

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const cfg = require('../config');
 const { page, nav, escHtml } = require('../views/layout');
+const cookieAuth = require('../services/cookie-auth');
 
 // GET /settings
 router.get('/', (req, res) => {
@@ -13,9 +14,11 @@ ${nav([
   { href: '/settings', label: '设置', disabled: true },
 ])}
 <h1>设置</h1>
-<p class="info">
-  请在电脑浏览器打开 <strong>weread.qq.com</strong>，登录后按 F12 → Application → Cookies，
-  复制所有 Cookie 值粘贴到下方。
+<div style="text-align:center;margin:16px 0">
+  <a href="/settings/login" style="display:inline-block;padding:12px 32px;background:#07c160;color:#fff;border-radius:6px;text-decoration:none;font-size:16px">微信扫码登录</a>
+</div>
+<p class="info" style="font-size:0.85em;color:#999">
+  或手动粘贴 Cookie：电脑浏览器打开 weread.qq.com → F12 → Application → Cookies
 </p>
 <form class="settings-form" method="POST" action="/settings">
   <label>WeRead Cookie（登录凭证）</label>
@@ -68,6 +71,96 @@ router.post('/', (req, res) => {
   };
   cfg.save(data);
   res.redirect('/');
+});
+
+// ---------- QR Login ----------
+
+// GET /settings/login — start login session and show QR code page
+router.get('/login', async (req, res) => {
+  const { prefs } = cfg.load();
+  try {
+    await cookieAuth.startLogin();
+  } catch (e) {
+    const body = `${nav([
+      { href: '/', label: '书架' },
+      { href: '/settings', label: '设置' },
+    ])}<h1>扫码登录</h1>
+    <p class="error">启动浏览器失败: ${escHtml(e.message)}</p>
+    <p><a href="/settings">返回设置</a></p>`;
+    return res.send(page('登录失败', body, prefs));
+  }
+
+  // Brief wait for QR code to render
+  await new Promise(r => setTimeout(r, 500));
+
+  const body = `${nav([
+    { href: '/', label: '书架' },
+    { href: '/settings', label: '设置' },
+  ])}<h1>扫码登录</h1>
+  <p class="info">请用微信扫描下方二维码登录微信读书</p>
+  <div style="text-align:center;margin:20px 0">
+    <img id="qr" src="/settings/login/qr.png?t=${Date.now()}" alt="二维码"
+         style="max-width:300px;border:1px solid #ccc;padding:8px;background:#fff">
+  </div>
+  <p id="status" style="text-align:center;color:#888">等待扫码…</p>
+  <p style="text-align:center"><a href="/settings/login">刷新二维码</a> | <a href="/settings">取消</a></p>
+  <script>
+  (function poll() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/settings/login/status');
+    xhr.onload = function() {
+      try {
+        var r = JSON.parse(xhr.responseText);
+        if (r.status === 'done') {
+          document.getElementById('status').textContent = '登录成功！正在跳转…';
+          document.getElementById('status').style.color = 'green';
+          setTimeout(function(){ location.href = '/'; }, 1000);
+          return;
+        }
+      } catch(e) {}
+      setTimeout(poll, 3000);
+    };
+    xhr.onerror = function() { setTimeout(poll, 5000); };
+    xhr.send();
+  })();
+  </script>
+  <noscript><meta http-equiv="refresh" content="5;url=/settings/login/check"></noscript>`;
+
+  res.send(page('扫码登录 — WeRead Kindle', body, prefs));
+});
+
+// GET /settings/login/qr.png — serve QR code screenshot
+router.get('/login/qr.png', async (req, res) => {
+  const png = await cookieAuth.getQrScreenshot();
+  if (!png) {
+    res.status(404).send('QR code not available');
+    return;
+  }
+  res.set('Content-Type', 'image/png');
+  res.set('Cache-Control', 'no-store');
+  res.send(png);
+});
+
+// GET /settings/login/status — JSON poll endpoint
+router.get('/login/status', async (req, res) => {
+  const result = await cookieAuth.pollStatus();
+  res.json(result);
+});
+
+// GET /settings/login/check — noscript fallback: poll and redirect
+router.get('/login/check', async (req, res) => {
+  const result = await cookieAuth.pollStatus();
+  if (result.status === 'done') {
+    res.redirect('/');
+  } else {
+    res.redirect('/settings/login');
+  }
+});
+
+// POST /settings/login/cancel — cancel active login
+router.post('/login/cancel', async (req, res) => {
+  await cookieAuth.cancelLogin();
+  res.redirect('/settings');
 });
 
 module.exports = router;

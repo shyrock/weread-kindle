@@ -11,6 +11,11 @@ const weread = require('../services/weread');
 const playwrightReader = require('../services/playwright-reader');
 const { page, nav, escHtml } = require('../views/layout');
 
+// In-memory cache for async Playwright chapter loading
+// Key: "bookId:chIdx", Value: { status: 'loading'|'done'|'error', content, error, startedAt }
+const _chapterCache = new Map();
+const CACHE_TTL = 10 * 60 * 1000; // 10 minutes
+
 
 // ---------- Chapter list ----------
 router.get('/:bookId', async (req, res) => {
@@ -125,10 +130,34 @@ router.get('/:bookId/:chIdx', async (req, res) => {
               try { bookInfo = await weread.getBookInfo(bookId, cookies); } catch (_) {}
             }
             if (bookInfo?.encodeId) {
-              // Pass a few upcoming chapter titles for boundary detection
-              const nextTitles = chapterList.slice(chIdx + 1, chIdx + 6).map(c => c.title).filter(Boolean);
-              content = await playwrightReader.readChapter(bookInfo.encodeId, chapter.chapterUid, chapter.title ?? '', cookies, nextTitles);
-              if (content) content = '__PLAYWRIGHT__' + content; // mark as pre-built HTML
+              const cacheKey = `${bookId}:${chIdx}`;
+              const cached = _chapterCache.get(cacheKey);
+
+              if (cached && cached.status === 'done') {
+                content = cached.content;
+              } else if (cached && cached.status === 'loading') {
+                // Already loading — show loading page
+                return sendLoadingPage(res, req, bookId, chIdx, cachedTitle ?? bookInfo?.title ?? bookId, cachedTotal ?? chapterList.length, prefs, cached.startedAt);
+              } else {
+                // Start async loading
+                const entry = { status: 'loading', content: null, error: null, startedAt: Date.now() };
+                _chapterCache.set(cacheKey, entry);
+
+                const nextTitles = chapterList.slice(chIdx + 1, chIdx + 6).map(c => c.title).filter(Boolean);
+                playwrightReader.readChapter(bookInfo.encodeId, chapter.chapterUid, chapter.title ?? '', cookies, nextTitles)
+                  .then(html => {
+                    entry.status = 'done';
+                    entry.content = html ? '__PLAYWRIGHT__' + html : '';
+                    setTimeout(() => _chapterCache.delete(cacheKey), CACHE_TTL);
+                  })
+                  .catch(err => {
+                    entry.status = 'error';
+                    entry.error = err.message;
+                    setTimeout(() => _chapterCache.delete(cacheKey), 30000);
+                  });
+
+                return sendLoadingPage(res, req, bookId, chIdx, cachedTitle ?? bookInfo?.title ?? bookId, cachedTotal ?? chapterList.length, prefs, entry.startedAt);
+              }
             } else {
               throw e;
             }
@@ -211,6 +240,76 @@ function sanitizeContent(html) {
     // Convert <br> clusters to paragraph breaks
     .replace(/(<br\s*\/?>\s*){2,}/gi, '</p><p>')
     .trim();
+}
+
+// ---------- Async loading ----------
+
+// GET /book/:bookId/:chIdx/status — poll for Playwright chapter readiness
+router.get('/:bookId/:chIdx/status', (req, res) => {
+  const { bookId } = req.params;
+  const chIdx = parseInt(req.params.chIdx) || 0;
+  const cacheKey = `${bookId}:${chIdx}`;
+  const cached = _chapterCache.get(cacheKey);
+  if (!cached) return res.json({ status: 'idle' });
+  const elapsed = Math.round((Date.now() - cached.startedAt) / 1000);
+  if (cached.status === 'error') return res.json({ status: 'error', error: cached.error, elapsed });
+  res.json({ status: cached.status, elapsed });
+});
+
+function sendLoadingPage(res, req, bookId, chIdx, bookTitle, total, prefs, startedAt) {
+  const bid = encodeURIComponent(bookId);
+  const navParams = `?n=${total}&t=${encodeURIComponent(bookTitle)}`;
+  const selfUrl = `/book/${bid}/${chIdx}${navParams}`;
+  const statusUrl = `/book/${bid}/${chIdx}/status`;
+  const elapsed = Math.round((Date.now() - startedAt) / 1000);
+
+  const topNav = nav([
+    { href: '/', label: '书架' },
+    { href: `/book/${bid}`, label: '目录' },
+    { href: '/settings', label: '⚙' },
+  ]);
+
+  const body = `${topNav}
+  <h2>正在加载章节…</h2>
+  <p class="info">此章节需要通过浏览器渲染获取内容，请耐心等待。</p>
+  <div style="text-align:center;margin:30px 0">
+    <div id="spinner" style="font-size:32px">⏳</div>
+    <p id="timer" style="color:#888;margin-top:12px">已等待 ${elapsed} 秒</p>
+  </div>
+  <script>
+  var start = ${startedAt};
+  function update() {
+    var s = Math.round((Date.now() - start) / 1000);
+    document.getElementById('timer').textContent = '已等待 ' + s + ' 秒';
+  }
+  setInterval(update, 1000);
+  (function poll() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '${statusUrl}');
+    xhr.onload = function() {
+      try {
+        var r = JSON.parse(xhr.responseText);
+        if (r.status === 'done') {
+          document.getElementById('spinner').textContent = '✅';
+          document.getElementById('timer').textContent = '加载完成，正在跳转…';
+          location.href = '${selfUrl}';
+          return;
+        }
+        if (r.status === 'error') {
+          document.getElementById('spinner').textContent = '❌';
+          document.getElementById('timer').textContent = '加载失败: ' + r.error;
+          return;
+        }
+      } catch(e) {}
+      setTimeout(poll, 3000);
+    };
+    xhr.onerror = function() { setTimeout(poll, 5000); };
+    xhr.send();
+  })();
+  </script>
+  <noscript><meta http-equiv="refresh" content="8;url=${selfUrl}"></noscript>`;
+
+  res.send(page('加载中…', body, prefs));
 }
 
 module.exports = router;

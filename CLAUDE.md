@@ -34,7 +34,7 @@ Kindle browser → Express routes → services/weread.js (axios) → WeRead API
 
 ## Key Design Decisions
 
-**Cookie auth:** WeRead session cookies are stored in `config.json` and sent with every request via `buildHeaders()` with a Chrome User-Agent. Cookies must be obtained manually from a logged-in browser session.
+**Cookie auth:** WeRead session cookies are stored in `config.json` and sent with every request via `buildHeaders()` with a Chrome User-Agent. Two ways to obtain cookies: (1) **QR scan login** — `/settings/login` launches headless Chrome via Playwright, screenshots the WeRead QR code, user scans with WeChat, cookies are extracted and saved automatically; (2) manual paste from browser DevTools on the settings page.
 
 **Content sanitization:** `sanitizeContent()` in `reader.js` strips `<script>`, `<style>`, `<iframe>`, inline event handlers, and inline styles from WeRead HTML — it is not a full sanitizer. `escHtml()` in `layout.js` handles HTML escaping.
 
